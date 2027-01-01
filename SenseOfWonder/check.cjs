@@ -3,32 +3,40 @@ const {chromium}=require('playwright'),assert=require('assert/strict'),{pathToFi
  const b=await chromium.launch({executablePath:'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:true,args:['--mute-audio','--disable-extensions','--disable-background-networking']})
  try{
  const p=await b.newPage(),errors=[]
- p.setDefaultTimeout(5000)
+ p.setDefaultTimeout(20000)
+ await p.addInitScript(()=>{
+   window.starts=[]
+   const start=AudioBufferSourceNode.prototype.start
+   AudioBufferSourceNode.prototype.start=function(...args){window.starts.push(args);return start.apply(this,args)}
+ })
  p.on('pageerror',e=>errors.push(e.message))
  await p.goto(pathToFileURL(path.join(__dirname,'交付','同步校对.html')).href)
- for(let j of [1,2,3,4,6,5]){
-  await p.keyboard.press(String(j))
-  await p.waitForFunction(()=>ready&&player.readyState>=2)
-  assert(Math.abs(await p.evaluate(()=>player.duration)-186.067)<.1)
- }
- await p.click('#back')
- assert(await p.evaluate(()=>pos>173&&audit.length===106))
- await p.click('#forward')
- await p.keyboard.press('a')
- await p.waitForFunction(()=>ready&&idx===0&&pos>9&&pos<10)
+ await p.waitForFunction(()=>audio.every(a=>a.readyState>=2))
+ assert(await p.evaluate(()=>audio.every(a=>Math.abs(a.duration-186.067)<.09)&&log.length===71))
+ await p.click('#prev');assert(await p.evaluate(()=>time>173))
+ await p.click('#next');assert(await p.evaluate(()=>time>10&&time<13))
+ await p.click('#unclear')
  await p.click('#fast button:last-child')
- await p.waitForFunction(()=>live&&repeat===128&&rate===.5&&pos>172)
- await p.click('#go');await p.click('#slow');await p.click('#loop')
- await p.evaluate(()=>jump(30))
- await p.click('#check');await p.click('#slow');await p.click('#loop');await p.click('#go')
- await p.waitForFunction(()=>live&&pos>15&&player.playbackRate===.5&&repeat>=0)
- await p.keyboard.press('1')
- await p.waitForFunction(()=>ready&&pos>15&&!player.paused)
+ await p.waitForFunction(()=>playing&&loop===128&&time>172&&rate===.5&&armed&&nodes.length===6)
+ assert(await p.evaluate(()=>new Set(starts.slice(-6).map(x=>x.join('/'))).size===1&&nodes.every(n=>n.context===clock&&n.buffer.numberOfChannels===1)))
+ await p.click('#mix article:first-child button')
+ await p.click('#mix article:nth-child(2) button')
+ assert(await p.evaluate(()=>audio[1].volume===1&&audio[2].volume===0))
+ await p.waitForTimeout(1000)
+ assert(await p.evaluate(()=>gains[2].gain.value<.01&&gains[0].gain.value>.99&&time>origin+.25))
+ await p.click('#slow')
+ await p.waitForFunction(()=>armed&&rate===1&&nodes.length===6)
+ assert(await p.evaluate(()=>new Set(starts.slice(-6).map(x=>x.join('/'))).size===1&&nodes.every(n=>n.context===clock&&n.buffer.numberOfChannels===2)))
+ await p.click('#reset')
+ for(let i of [1,2,3,4,0]){
+   await p.locator('#modes button').nth(i).click()
+   await p.waitForFunction(i=>mode===i&&(i?current().every(a=>!a.paused):armed)&&time>172,i)
+ }
  for(let width of [390,1280]){
   await p.setViewportSize({width,height:860})
   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
  }
  assert.deepEqual(errors,[])
- console.log('PASS 6 tracks, 106 point navigation, fast loops, seek, playback, speed, layout')
+ console.log('PASS 10 files, six stems, 71 points, multi-solo, A/B, loop, layout')
  }finally{await b.close()}
 })()

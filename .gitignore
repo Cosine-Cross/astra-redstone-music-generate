@@ -7,6 +7,7 @@
 .env
 .env.*
 *.mp3
+**/交付/同步音轨.js
 *.mp4
 *.mkv
 *.wav

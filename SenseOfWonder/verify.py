@@ -31,8 +31,38 @@ for i,b in enumerate(bars):
 assert seen==[(int(r['起点96分格']),int(r['MIDI'])) for r in rows]
 assert sum(len(b.findall('.//tuplet[@type="start"]')) for b in bars)==28
 assert sum(len(b.findall('.//time-modification')) for b in bars)==84
-report=list(csv.DictReader((D/'二版106处复核.csv').open(encoding='utf-8-sig')))
-prior=list(csv.DictReader((D.parent/'二版/逐音表.csv').open(encoding='utf-8-sig')))
-assert len(report)==106
-assert [(r['小节'],r['拍位'],r['二版']) for r in report]==[(r['小节'],r['拍位'],r['音名']) for r in prior if r['标记']=='待复核']
-print('MIDI / MusicXML / CSV',len(rows),len(bars),round(m.length,4))
+
+from zipfile import ZipFile
+from collections import Counter
+report=list(csv.DictReader((D/'三版71处复核.csv').open(encoding='utf-8-sig')))
+prior=list(csv.DictReader((D.parent/'三版/逐音表.csv').open(encoding='utf-8-sig')))
+assert len(report)==71
+assert [(r['小节'],round(float(r['拍位']),5),r['三版']) for r in report]==[(r['小节'],round(float(r['拍位']),5),r['音名']) for r in prior if r['标记']=='待复核']
+allrows=list(csv.DictReader((D/'六声部逐音表.csv').open(encoding='utf-8-sig')))
+m=mido.MidiFile(D/'六声部合奏.mid')
+assert len(m.tracks)==6
+counts=[]
+for k,tr in enumerate(m.tracks):
+    time=0;live={};events=[]
+    for msg in tr:
+        time+=msg.time
+        if msg.type=='note_on':
+            assert msg.note not in live
+            live[msg.note]=(time,msg.velocity)
+        elif msg.type=='note_off':
+            start,velocity=live.pop(msg.note)
+            events.append((start,time,msg.note,velocity))
+    assert not live and time==138*3840
+    expected=[tuple(int(r[key]) for key in ['起始tick','终止tick','MIDI','力度']) for r in allrows if r['声部']==['主旋律','副旋律','钢琴和弦','弦乐','贝斯','鼓组'][k]]
+    assert sorted(events)==sorted(expected)
+    counts.append(len(events))
+with ZipFile(D/'六声部总谱.mxl') as z:
+    pp=ET.fromstring(z.read('score.musicxml')).findall('part')
+    assert len(pp)==6
+    for k,p in enumerate(pp):
+        bars=p.findall('measure');assert len(bars)==138
+        assert all(sum(int(n.findtext('duration')) for n in b.findall('note') if n.find('chord') is None)==(96 if k==0 else 32) for b in bars)
+        attacks=sum(n.find('rest') is None and n.find("tie[@type='stop']") is None for n in p.iter('note'))
+        print(k,counts[k],attacks)
+        assert counts[k]==attacks
+print('MIDI and CSV:',sum(counts),'review:',len(report))

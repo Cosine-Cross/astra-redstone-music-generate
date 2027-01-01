@@ -37,10 +37,11 @@ switch($Stage){
     stems {Invoke-AnalysisStep "$PSScriptRoot\src\separate.py" 0}
     pitch {
         Invoke-AnalysisStep "$PSScriptRoot\src\listen.py" bp original side clean piano
+        if(Test-Path "$env:SONG\render4.py"){Invoke-AnalysisStep "$PSScriptRoot\src\listen.py" bp bass guitar}
         Invoke-AnalysisStep "$PSScriptRoot\src\listen.py" piano original original:3 clean piano
     }
     score {
-        $steps=if(Test-Path "$env:SONG\render3.py"){'detail','transients','render3','verify'}elseif(Test-Path "$env:SONG\revision.py"){'detail','revision','verify'}else{'evidence','partials','score','export'}
+        $steps=if(Test-Path "$env:SONG\render4.py"){'detail','transients','voices','render4','score4','player4','verify'}elseif(Test-Path "$env:SONG\render3.py"){'detail','transients','render3','verify'}elseif(Test-Path "$env:SONG\revision.py"){'detail','revision','verify'}else{'evidence','partials','score','export'}
         foreach($step in $steps){
             Invoke-AnalysisStep "$env:SONG\$step.py"
         }

@@ -1,0 +1,129 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>sense of wonder · 六声部校对</title>
+<style>
+*{box-sizing:border-box}body{background:#11171e;color:#e0eceb;font:15px/1.5 system-ui;margin:26px auto;max-width:1120px;padding:0 20px}
+h1{font:italic normal clamp(32px,5vw,54px) Georgia;margin:0 0 14px}small,#status{color:#9eb5c6}
+button,select{font:inherit;color:inherit;background:#202d39;border:1px solid #3e505e;border-radius:8px;padding:7px 12px;cursor:pointer;margin:2px;max-width:100%}button.on,#play{background:#9be4cf;color:#11171e}button:hover{border-color:white}
+#mix{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:12px 0}article{padding:10px 14px;background:#19242d;border-radius:10px;border-left:3px solid var(--c)}strong{color:var(--c);margin-right:12px}article button{font-size:13px;padding:4px 7px}input{width:100%;accent-color:var(--c,#9be4cf);margin:12px 0 0}canvas{background:#18222d;border-radius:10px;display:block;width:100%;height:300px;cursor:crosshair;margin:12px 0}#info{color:#ffdaac;min-height:25px;margin:6px 0}#clock{font:16px monospace;color:#a1e7db;margin-left:8px} @media(max-width:720px){#mix{grid-template-columns:repeat(2,1fr)}article{padding:6px}strong{display:block}canvas{height:250px}body{padding:0 12px}#clock{display:block;margin-top:8px}}
+</style>
+<small>YU_ASAHINA × ORANGENTLE　 /　178 BPM　 /　138 小节　 /　第四版</small>
+<h1>sense of wonder</h1>
+<div id="modes"></div>
+<div id="mix"></div>
+<button id="play">播放</button><button id="slow">半速</button><button id="loop">循环本小节</button><button id="reset">恢复混音</button><span id="clock"></span>
+<input id="seek" type="range" min="0" max="186.067" step=".001" value="0" aria-label="播放进度">
+<canvas id="roll"></canvas>
+<div id="fast">快速段　</div>
+<select id="audit" aria-label="三版疑点"></select><button id="prev">上一处</button><button id="next">下一处</button><button id="unclear">声部待辨</button>
+<div id="info"></div><div id="status"></div>
+<small>点击谱面定位。空格播放或暂停，按 A 在原曲和当前混音间切换。六声部模式可同时独听多轨。曲末包含余响。参考录音和 MP3 仅随本地版本提供。</small>
+<script src="同步音轨.js"></script>
+<script>
+const [tracks,log]=__MUSIC__, $=x=>document.getElementById(x),L=240/178,N=['主旋律','副旋律','钢琴和弦','弦乐','贝斯','鼓组'],C=['#89edd1','#f9bd83','#a4bdff','#ec9db9','#c3a5eb','#d7da85']
+const urls=N.map(n=>n+'分轨.mp3').concat(['原曲参考.mp3','../三版/主旋律独奏.mp3','主旋律独奏.mp3','六声部合奏.mp3'])
+const audio=urls.map(x=>{let a=new Audio(x);a.preload='auto';return a})
+let start=0,time=0,rate=1,mode=0,playing=false,loop=-1,left=0,span=0,version=0
+const vol=N.map(()=>1),solo=new Set(),muted=new Set()
+const clock=window.audioBank&&window.AudioContext?new AudioContext({sampleRate:44100}):null
+const gains=clock?N.map(()=>{let g=clock.createGain();g.connect(clock.destination);return g}):[]
+let buffers=[],nodes=[],epoch=0,origin=0,armed=false
+const decoding=clock?Promise.all(window.audioBank.map(async s=>{
+ let bytes=Uint8Array.fromBase64?Uint8Array.fromBase64(s):Uint8Array.from(atob(s),x=>x.charCodeAt(0))
+ return clock.decodeAudioData(bytes.buffer)
+})).then(b=>{buffers=b;window.audioBank=null;return true}).catch(()=>false):Promise.resolve(false)
+// Stretch all six parts with identical overlap boundaries, so the notes keep their pitches.
+let slowBuffers=null
+function stretch(){
+ const hop=1024, count=buffers[0].length, size=count*2
+ const channels=buffers.map(b=>b.getChannelData(0))
+ const guide=new Float32Array(count)
+ for(const samples of channels)for(let i=0;i<count;i++)guide[i]+=samples[i]
+ const offsets=[0]
+ for(let j=hop;j<size-hop*2;j+=hop){
+   const next=j>>1,prev=offsets.at(-1)+hop
+   let best=next,score=-Infinity
+   for(let trial=next-236;trial<=Math.min(count-2*hop,next+236);trial+=4){
+     let ab=0,aa=.00001,bb=.00001
+     for(let p=0;p<hop;p+=12){let a=guide[prev+p],b=guide[trial+p];ab+=a*b;aa+=a*a;bb+=b*b}
+     let f=ab/Math.sqrt(aa*bb)-.00012*Math.abs(trial-next)
+     if(f>score){score=f;best=trial}
+   }
+   offsets.push(best)
+ }
+ // Keep half-speed audition mono to bound memory on long recordings.
+ return buffers.map(b=>{
+   let out=clock.createBuffer(1,size,b.sampleRate),dst=out.getChannelData(0)
+   let a=b.getChannelData(0),c=b.getChannelData(1)
+   for(let j=0;j<offsets.length;j++){
+     let i=offsets[j],base=j*hop
+     for(let u=0;u<hop;u++){
+       let w=u/hop
+       dst[base+u]+=(a[i+u]+c[i+u])*.5*w
+       dst[base+u+hop]=(a[i+u+hop]+c[i+u+hop])*.5*(1-w)
+     }
+   }
+   return out
+ })
+}
+async function schedule(token){
+ await clock.resume()
+ if(!await decoding)throw Error('audio')
+ if(version!==token)return
+ if(rate===.5&&!slowBuffers)slowBuffers=stretch()
+ const bank=rate===.5?slowBuffers:buffers
+ nodes=bank.map((b,i)=>{let n=clock.createBufferSource();n.buffer=b;n.connect(gains[i]);return n})
+ origin=time;epoch=clock.currentTime+.045
+ for(const n of nodes)n.start(epoch,origin/rate)
+ armed=true
+ $('status').textContent=rate===.5?'六轨同步 · 半速保调 · 单声道':'六轨同步 · 立体声'
+}
+function button(host,label,fn){let b=document.createElement('button');b.textContent=label;b.onclick=fn;host.append(b);return b}
+const active=k=>!muted.has(k)&&(!solo.size||solo.has(k))
+function levels(){N.forEach((n,i)=>{audio[i].volume=active(i)?vol[i]:0;if(clock)gains[i].gain.setTargetAtTime(audio[i].volume,clock.currentTime,.004);let art=$('mix').children[i];art.querySelector('b').textContent=Math.round(100*vol[i])+'%';art.querySelector('input').value=vol[i];art.querySelectorAll('button').forEach((b,k)=>b.classList.toggle('on',(k?muted:solo).has(i)))})}
+function toggle(s,i){s.has(i)?s.delete(i):s.add(i);if(s===solo)muted.delete(i);levels();if(mode)choose(0)}
+N.forEach((name,i)=>{let el=document.createElement('article');el.style.setProperty('--c',C[i]);el.innerHTML='<strong>'+name+'</strong><small>'+tracks[i].length+' 音 · <b></b></small><br>';$('mix').append(el)
+button(el,'独听',()=>toggle(solo,i));button(el,'静音',()=>toggle(muted,i));let r=document.createElement('input');r.type='range';r.min=0;r.max=1;r.step=.01;r.setAttribute('aria-label',name+'音量');r.oninput=()=>{vol[i]=+r.value;levels();if(mode)choose(0)};el.append(r)})
+const current=()=>mode?[audio[5+mode]]:audio.slice(0,6)
+function stop(){version++;armed=false;for(const n of nodes){n.stop();n.disconnect()}nodes=[];audio.forEach(a=>a.pause());playing=false;$('play').textContent='播放'}
+function run(){stop();let token=version;playing=true;$('play').textContent='暂停';$('status').textContent=''
+if(!mode&&clock){schedule(token).catch(()=>{if(version===token){stop();$('status').textContent='同步音轨未能加载，可选择合奏成品。'}});return}
+let group=current();for(let a of group){a.currentTime=time;a.playbackRate=rate}
+Promise.all(group.map(a=>a.play())).catch(()=>{if(token===version){stop();$('status').textContent='音轨未能加载，请使用含本地 MP3 的交付目录。'}})}
+function jump(t){time=Math.min(186.06,Math.max(0,t));if(loop>=0)loop=Math.floor(time/L+.00001);if(playing)run()}
+function choose(n){mode=n;[...$('modes').children].forEach((b,i)=>b.classList.toggle('on',i===n));if(playing)run()}
+;['六声部混音','原曲','三版独奏','四版独奏','合奏成品'].forEach((n,i)=>button($('modes'),n,()=>choose(i)))
+$('play').onclick=()=>playing?stop():run()
+$('slow').onclick=()=>{rate=rate===1?.5:1;$('slow').classList.toggle('on',rate<1);if(playing)run()}
+$('loop').onclick=()=>{loop=loop<0?Math.floor(time/L+.00001):-1;$('loop').classList.toggle('on',loop>=0)}
+$('reset').onclick=()=>{solo.clear();muted.clear();vol.fill(1);levels();choose(0)}
+$('seek').oninput=e=>jump(+e.target.value)
+for(let n of [11,38,39,43,87,88,89,96,100,114,127,129])button($('fast'),n,()=>{if(rate===1)$('slow').click();if(loop<0)$('loop').click();jump((n-1)*L);if(!playing)run()})
+let picker=$('audit');picker.add(new Option('三版 71 处复核',''));log.forEach(r=>picker.add(new Option('#'+r[0]+' · '+r[1]+' 小节　'+r[4]+' → '+r[6],r[0])))
+function locate(n){if(!n)return;picker.selectedIndex=n;let r=log[n-1];$('info').textContent=r[7]+' · '+r[8]+'。备选音 '+r[5]+' 在伴奏中的位置　'+r[10]+'。'+r.at(-1);jump(Math.max((r[1]-1)*L,r[3]-.28))}
+picker.onchange=()=>locate(picker.selectedIndex);$('prev').onclick=()=>locate(picker.selectedIndex>1?picker.selectedIndex-1:71);$('next').onclick=()=>locate(picker.selectedIndex%71+1)
+$('unclear').onclick=()=>locate((log.find(r=>r[0]>picker.selectedIndex&&r.at(-1)==='声部待辨')||log.find(r=>r.at(-1)==='声部待辨'))[0])
+onkeydown=e=>{if(e.target===picker)return;if(e.code==='Space'){e.preventDefault();$('play').click()}if(e.key.toLowerCase()==='a')choose(mode===1?0:1)}
+let c=$('roll'),g=c.getContext('2d'),last='',sync=0
+c.onclick=e=>jump(left+span*(e.offsetX-32)/(c.clientWidth-32))
+function draw(now){
+ requestAnimationFrame(draw)
+ if(playing&&!mode&&clock){
+ if(armed){time=origin+Math.max(0,clock.currentTime-epoch)*rate
+ if(loop>=0&&time>=(loop+1)*L)jump(loop*L)
+ else if(time>=186.067){stop();jump(0)}}
+ }else if(playing){let group=current(),master=group[0];if(!master.seeking&&master.readyState>=2)time=master.currentTime
+ if(now-sync>450){for(let a of group.slice(1))if(!a.seeking&&Math.abs(a.currentTime-time)>.035)a.currentTime=time;sync=now}
+ if(loop>=0&&time>=(loop+1)*L)jump(loop*L)
+ else if(master.ended){stop();jump(0)}}
+ const w=c.clientWidth,h=c.clientHeight,key=[time,w,mode,Array.from(solo),Array.from(muted)].join('|');if(key===last)return;last=key
+ $('clock').textContent=time.toFixed(2)+' s　'+(Math.floor(time/L+.00001)+1)+' / 138';$('seek').value=time
+ c.width=2*w;c.height=2*h;g.scale(2,2);span=(w<600?2:4)*L;left=Math.floor((time+.00001)/span)*span
+ const x=t=>32+(w-32)*(t-left)/span,y=p=>22+(100-p)*(h-66)/78
+ for(let i=0;i<span/L*4;i++){let u=x(left+i*L/4);g.fillStyle=i%4?'#243441':'#465c6c';g.fillRect(u,18,1,h);if(!(i%4)){g.fillStyle='#b7c7db';g.fillText(Math.round(left/L+i/4)+1,u+4,13)}}
+ for(let p=24;p<100;p+=12){g.fillStyle='#829aaf';g.fillText('C'+(p/12-1),5,y(p)+3)}
+ for(let k of [5,4,3,2,1,0]){g.globalAlpha=(mode===2||mode===3?k===0:mode||active(k))?1:.08
+ for(let [a,b,p] of tracks[k]){let t=a/2848,end=b/2848;if(end<left||t>=left+span)continue
+ let u=Math.max(x(t),32);g.fillStyle=time>=t&&time<end?'white':C[k];g.fillRect(u,k===5?h-32+(p-36)*1.65:y(p),Math.max(1.5,x(end)-u-1),k===0?4:2.5)}}
+ g.globalAlpha=1;g.fillStyle='white';g.fillRect(x(time),17,1.5,h)}
+levels();choose(0);requestAnimationFrame(draw)
+</script></html>
