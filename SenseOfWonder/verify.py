@@ -25,8 +25,14 @@ for i,b in enumerate(bars):
         p=note.find('pitch')
         if p is not None and note.find("tie[@type='stop']") is None:
             n=12*(1+int(p.findtext('octave')))+'C D EF G A B'.index(p.findtext('step'))+int(p.findtext('alter','0'))
-            seen.append((i*32+tick,n))
+            seen.append((i*96+tick,n))
         tick+=int(note.findtext('duration'))
-    assert tick==32
-assert seen==[(int(r['起点32分格']),int(r['MIDI'])) for r in rows]
+    assert tick==96
+assert seen==[(int(r['起点96分格']),int(r['MIDI'])) for r in rows]
+assert sum(len(b.findall('.//tuplet[@type="start"]')) for b in bars)==28
+assert sum(len(b.findall('.//time-modification')) for b in bars)==84
+report=list(csv.DictReader((D/'二版106处复核.csv').open(encoding='utf-8-sig')))
+prior=list(csv.DictReader((D.parent/'二版/逐音表.csv').open(encoding='utf-8-sig')))
+assert len(report)==106
+assert [(r['小节'],r['拍位'],r['二版']) for r in report]==[(r['小节'],r['拍位'],r['音名']) for r in prior if r['标记']=='待复核']
 print('MIDI / MusicXML / CSV',len(rows),len(bars),round(m.length,4))

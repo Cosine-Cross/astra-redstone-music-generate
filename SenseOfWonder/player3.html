@@ -1,0 +1,86 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sense of wonder · 三版旋律校对</title>
+<style>
+*{box-sizing:border-box}body{margin:5vh auto;padding:0 4vw;max-width:1120px;background:#101821;color:#e7f0fa;font:16px/1.55 system-ui}h1{font:italic 500 clamp(32px,6vw,68px) Georgia;margin:0 0 16px}small,p{color:#a2b9c9}button,label{font:inherit;border:1px solid #425566;color:inherit;border-radius:9px;padding:8px 13px;background:#192735;display:inline-block;cursor:pointer;margin:3px 2px}button.active,#go{background:#97efd5;color:#102433}audio,input{width:100%;margin:14px 0;accent-color:#85e4cb}canvas{display:block;height:365px;width:100%;margin:15px 0;cursor:crosshair}b{color:#ffc27b}strong{font:20px monospace;color:#97efd5}#stat{min-height:34px}#msg{color:#ffc27b}
+</style>
+<small>YU_ASAHINA × ORANGENTLE　 /　178 BPM　 ·　4/4　 ·　138 小节</small>
+<h1>sense of wonder</h1>
+<div id="tracks"></div>
+<audio id="player" preload="metadata"></audio>
+<div id="stat"></div>
+<input type="range" min="0" max="186.0674" value="0" step="0.01" id="seek" aria-label="进度">
+<div><button id="go">播放</button><button id="prev">上一小节</button><button id="next">下一小节</button><button id="loop">循环本小节</button><button id="slow">半速</button><button id="check">下一个疑点</button></div>
+<div id="msg"></div><div id="fast">快速段　</div>
+<div><button id="back">上一处</button><select id="audit" aria-label="二版疑点" style="background:#192735;color:#97efd5;font:inherit;padding:9px;border-radius:8px;max-width:65%"></select><button id="forward">下一处</button></div>
+<div id="detail" style="margin:8px 0;color:#ccdcec"></div>
+<canvas id="roll"></canvas>
+<p>点谱面跳转。<b>橙色</b>为三版仍需复听的音。下拉菜单定位二版的 106 处疑点。选择快速段会自动切换半速并循环该小节。按空格播放或暂停，数字 1–6 切换音轨，按 A 在二版和三版之间对比。末尾保留原曲余响时间。</p>
+<label>载入本地原曲<input type=file accept="audio/*" id="file" hidden></label>
+<script>
+const notes=__EVENTS__, $=s=>document.getElementById(s),a=$('player'),bar=240/178,step=bar/32
+const names=['主旋律独奏','原声去鼓贝斯','左原声右独奏','原曲'],urls=[...names.slice(0,3).map(x=>x+'.mp3'),'../../../Yu_Asahina,orangentle - sense of wonder.mp3']
+const audit=__AUDIT__
+names.push('二版独奏','初稿独奏');urls.push('../二版/主旋律独奏.mp3','../初稿/主旋律独奏.mp3')
+let pos=0,live=false,rate=1,repeat=-1,idx=0,ready=false
+function play(v){live=v;$('go').textContent=v?'暂停':'播放';if(!ready)return;if(v)a.play().catch(e=>{if(e.name!='AbortError')play(false)});else a.pause()}
+function choose(j){idx=j;ready=false;a.pause();$('msg').textContent='';a.src=urls[j];[...$('tracks').children].forEach((x,i)=>x.classList.toggle('active',i==j))}
+a.onloadedmetadata=()=>{ready=true;a.currentTime=pos;a.playbackRate=rate;play(live)}
+a.onerror=()=>{ready=false;play(false);$('msg').textContent='该轨仅随本地音频提供。可以在下方载入原曲。'}
+a.onended=()=>{play(false);jump(0)}
+names.forEach((name,j)=>{let b=document.createElement('button');b.textContent=(j+1)+'　'+name;b.onclick=()=>choose(j);$('tracks').append(b)})
+function jump(t){pos=Math.max(0,Math.min(t,186.06));if(ready)a.currentTime=pos;if(repeat>=0)repeat=Math.floor(pos/bar+1e-6)}
+$('file').onchange=e=>{if(e.target.files.length){urls[3]=URL.createObjectURL(e.target.files[0]);choose(3)}}
+$('seek').oninput=e=>jump(+e.target.value)
+$('go').onclick=()=>play(!live)
+$('prev').onclick=()=>jump((Math.floor(pos/bar+1e-6)-1)*bar)
+$('next').onclick=()=>jump((Math.floor(pos/bar+1e-6)+1)*bar)
+$('loop').onclick=e=>{repeat=repeat<0?Math.floor(pos/bar+1e-6):-1;e.target.classList.toggle('active',repeat>=0)}
+$('slow').onclick=e=>{rate=rate===1?.5:1;a.playbackRate=rate;e.target.classList.toggle('active',rate===.5)}
+$('check').onclick=()=>{let q=notes.filter(n=>n[6]==='待复核');jump((q.find(n=>n[2]>pos+.23)||q[0])[2]-.18)}
+const picker=$('audit')
+picker.add(new Option('三版 · 二版 106 处复核',''))
+for(let r of audit)picker.add(new Option('#'+r[0]+' · 第 '+r[1]+' 小节 '+r[4]+' → '+r[6],r[0]))
+function reviewAt(n){
+ if(!n)return
+ picker.selectedIndex=n
+ let r=audit[n-1]
+ $('detail').textContent=r[7]+' · '+r[8]+'。三版对应音为 '+r[6]+'。'
+ jump(Math.max((r[1]-1)*bar,r[3]-.28))
+}
+picker.onchange=()=>reviewAt(picker.selectedIndex)
+$('forward').onclick=()=>reviewAt(picker.selectedIndex%audit.length+1)
+$('back').onclick=()=>reviewAt(picker.selectedIndex>1?picker.selectedIndex-1:audit.length)
+onkeydown=e=>{if(e.target===picker)return;if(e.code==='Space'){e.preventDefault();play(!live)}else if(/^[1-6]$/.test(e.key))choose(+e.key-1);else if(e.key.toLowerCase()==='a')choose(idx===4?0:4)}
+const c=$('roll'),ctx=c.getContext('2d')
+let left=0,span=0,last=''
+c.onclick=e=>jump(left+(e.offsetX-37)/(c.clientWidth-37)*span)
+function draw(){
+ requestAnimationFrame(draw)
+ if(ready&&live&&!a.seeking)pos=a.currentTime
+ if(repeat>=0&&pos>=(repeat+1)*bar)jump(repeat*bar)
+ const w=c.clientWidth,h=c.clientHeight,key=[w,pos,idx,repeat].join()
+ if(key===last)return;last=key
+ $('seek').value=pos
+ c.width=w*2;c.height=h*2;ctx.scale(2,2)
+ let count=w<600?2:4;span=count*bar;left=Math.floor((pos+.00001)/span)*span
+ const x=t=>37+(w-37)*(t-left)/span,y=n=>25+(100-n)*7.15
+ ctx.fillStyle='#152332';ctx.fillRect(0,0,w,h);ctx.font='12px monospace'
+ for(let n=54;n<=97;n++){if(n%12===0){ctx.fillStyle='#8bb0be';ctx.fillText('C'+(n/12-1),6,y(n)+4);ctx.fillStyle='#304151';ctx.fillRect(36,y(n),w,1)}}
+ for(let i=0;i<count*4;i++){let px=x(left+i*bar/4);ctx.fillStyle=i%4?'#223747':'#405868';ctx.fillRect(px,20,1,h);if(!(i%4)){ctx.fillStyle='#bacddc';ctx.fillText(Math.round(left/bar+i/4)+1,px+4,15)}}
+ let now=''
+ for(let r of notes){let t=r[2],end=t+r[3];if(end<left||t>=left+span)continue
+ let lit=t<=pos&&pos<end;if(lit)now=r[4]+'　'+r[6]+(r[7]?' · 备选 '+r[7]:'')
+ let u=Math.max(x(t),37),width=x(end)-u
+ ctx.fillStyle=lit?'white':r[6]==='待复核'?'#ffc27b':'#87ddc6';ctx.fillRect(u,y(r[5])-3,Math.max(2,width),6)
+ if(width>23){ctx.fillStyle='#bbcedd';ctx.fillText(r[4],u,y(r[5])-6)}
+ }
+ ctx.fillStyle='white';ctx.fillRect(x(pos),20,1.6,h)
+ $('stat').innerHTML='<strong>'+pos.toFixed(2)+'s</strong>　 第 '+(1+Math.floor(pos/bar+.00001))+' 小节　'+now
+}
+for(let b of [11,38,39,43,87,88,89,96,100,114,127,129]){
+ let button=document.createElement('button');button.textContent=b
+ button.onclick=()=>{if(rate===1)$('slow').click();repeat=b-1;$('loop').classList.add('active');jump(repeat*bar);picker.selectedIndex=0;$('detail').textContent='第 '+b+' 小节 · 半速循环';play(true)}
+ $('fast').append(button)
+}
+choose(0);draw()
+</script></html>
