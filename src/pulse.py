@@ -1,8 +1,10 @@
 from pathlib import Path
 import numpy as np
 from scipy import signal,fft,ndimage as nd
-root=Path(__file__).resolve().parents[1]
+import os
+root=Path(os.getenv('SONG',Path(__file__).resolve().parents[1]))
 w=root/'_work'
+lab=Path(os.getenv('MUSICLAB',w))
 D=root/'交付'
 fs=44100
 au=np.memmap(w/'original.f32','<f',mode='r').reshape(-1,2)

@@ -2,6 +2,18 @@
 
 GPT-6.3 Astra生成的音乐乐谱与 Minecraft 红石音乐谱面，涵盖音频分析、自动扒谱、旋律还原、MIDI 编曲及红石音乐转译。按曲目归档五线谱、分轨文件、音符盒调音数据、红石电路布局与可直接游玩的世界存档，记录从原曲到红石演奏的完整过程，支持版本追踪、试听对比与协作改编。
 
+## Yu_Asahina、orangentle · sense of wonder
+
+[主旋律 MIDI](SenseOfWonder/交付/主旋律.mid) · [MusicXML](SenseOfWonder/交付/主旋律.musicxml) · [逐音表](SenseOfWonder/交付/逐音表.csv) · [同步校对](SenseOfWonder/交付/同步校对.html)
+
+178 BPM，4/4，138 小节，保留录音前奏与余响。717 个音符的单声部校对稿从本地录音转写。234 个音符所在的片段经过分轨修订，68 个音符标记为待复核。其余为自动选择的主声部。叠奏、声部交替和滑音可能造成偏差，未确认逐音完全一致。MusicXML 用 32 分音符网格，MIDI 对部分起音做了微调。
+
+下载校对页后可以载入自己的本地原曲，按空格播放，点击“下一个疑点”跳转。独奏、去鼓贝斯参考和左右声道对照仅存于本地。
+
+### 共用分析环境
+
+本机将 Python 3.11、FFmpeg、Demucs 六轨模型、Basic Pitch 和钢琴 CRNN 放在仓库同级的 MusicLab，版本清单在该目录的 versions.txt。使用 PowerShell 7 在仓库根目录执行 `./MusicLab.ps1 SenseOfWonder check` 检查环境。各阶段使用同一曲目目录名，依次执行 decode（另传 -Audio 指定本地文件）、stems、pitch 和 score。前三步可供其他曲目复用，最后一步依赖曲目自己的速度、分析和修订脚本。不同录音请使用不同目录。执行 `SenseOfWonder/verify.py` 可验证三种谱面文件的一致性。
+
 ## BlackY · Kaguya
 
 168 BPM · 4/4 · 170 小节 · 1,606 个主旋律音符 · 6,774 个分轨事件

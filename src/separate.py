@@ -4,12 +4,12 @@ import torch
 from demucs.htdemucs import HTDemucs
 from demucs.apply import apply_model
 from demucs.states import load_model
-from pulse import au,fs,w,np
+from pulse import au,fs,w,np,lab
 torch.set_num_threads(8)
 torch.set_num_interop_threads(1)
 random.seed(112);torch.manual_seed(112)
 def separate(f='5c90dfd2-34c22ccb.th',shifts=1):
-    fp=w/'models'/f
+    fp=lab/'models'/f
     assert hashlib.sha256(fp.read_bytes()).hexdigest().startswith(f.split('-')[1][:8])
     with torch.serialization.safe_globals([HTDemucs,Fraction]):
         pack=torch.load(fp,'cpu',weights_only=True)

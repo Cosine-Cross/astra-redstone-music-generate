@@ -4,6 +4,7 @@ import onnxruntime as ort
 from pulse import *
 def ses(path,nthreads=5):
     opt=ort.SessionOptions()
+    opt.graph_optimization_level=ort.GraphOptimizationLevel.ORT_DISABLE_ALL
     opt.intra_op_num_threads=nthreads
     opt.inter_op_num_threads=1
     opt.add_session_config_entry('session.intra_op.allow_spinning','0')
@@ -56,10 +57,10 @@ def basic(session,view):
     print('bp',view,round(time.time()-t,2),flush=True)
 if __name__=='__main__':
     if sys.argv[1]=='bp':
-        session=ses(w/'ml/basic_pitch/saved_models/icassp_2022/nmp.onnx',3)
+        session=ses(lab/('lib' if (lab/'lib/basic_pitch').is_dir() else 'ml')/'basic_pitch/saved_models/icassp_2022/nmp.onnx',3)
         for a in sys.argv[2:]:basic(session,a)
     else:
-        session=ses(w/'models/piano_crnn.onnx',6)
+        session=ses(lab/'models/piano_crnn.onnx',6)
         for a in sys.argv[2:]:
             view,_,tr=a.partition(':')
             piano(session,view,int(tr or 0))
