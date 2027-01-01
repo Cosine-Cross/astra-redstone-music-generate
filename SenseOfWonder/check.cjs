@@ -28,7 +28,9 @@ const {chromium}=require('playwright'),assert=require('assert/strict'),{pathToFi
  await p.waitForFunction(()=>armed&&rate===1&&nodes.length===6)
  assert(await p.evaluate(()=>new Set(starts.slice(-6).map(x=>x.join('/'))).size===1&&nodes.every(n=>n.context===clock&&n.buffer.numberOfChannels===2)))
  await p.click('#reset')
- for(let i of [1,2,3,4,0]){
+ await p.keyboard.press('b');assert(await p.evaluate(()=>mode===5))
+ await p.keyboard.press('b');assert(await p.evaluate(()=>mode===4))
+ for(let i of [1,2,3,4,5,6,0]){
    await p.locator('#modes button').nth(i).click()
    await p.waitForFunction(i=>mode===i&&(i?current().every(a=>!a.paused):armed)&&time>172,i)
  }
@@ -37,6 +39,6 @@ const {chromium}=require('playwright'),assert=require('assert/strict'),{pathToFi
   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
  }
  assert.deepEqual(errors,[])
- console.log('PASS 10 files, six stems, 71 points, multi-solo, A/B, loop, layout')
+ console.log('PASS 12 files, six stems, 71 points, multi-solo, A/B, loop, layout')
  }finally{await b.close()}
 })()

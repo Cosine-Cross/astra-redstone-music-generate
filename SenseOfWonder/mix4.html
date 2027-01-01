@@ -6,7 +6,7 @@ h1{font:italic normal clamp(32px,5vw,54px) Georgia;margin:0 0 14px}small,#status
 button,select{font:inherit;color:inherit;background:#202d39;border:1px solid #3e505e;border-radius:8px;padding:7px 12px;cursor:pointer;margin:2px;max-width:100%}button.on,#play{background:#9be4cf;color:#11171e}button:hover{border-color:white}
 #mix{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:12px 0}article{padding:10px 14px;background:#19242d;border-radius:10px;border-left:3px solid var(--c)}strong{color:var(--c);margin-right:12px}article button{font-size:13px;padding:4px 7px}input{width:100%;accent-color:var(--c,#9be4cf);margin:12px 0 0}canvas{background:#18222d;border-radius:10px;display:block;width:100%;height:300px;cursor:crosshair;margin:12px 0}#info{color:#ffdaac;min-height:25px;margin:6px 0}#clock{font:16px monospace;color:#a1e7db;margin-left:8px} @media(max-width:720px){#mix{grid-template-columns:repeat(2,1fr)}article{padding:6px}strong{display:block}canvas{height:250px}body{padding:0 12px}#clock{display:block;margin-top:8px}}
 </style>
-<small>YU_ASAHINA × ORANGENTLE　 /　178 BPM　 /　138 小节　 /　第四版</small>
+<small>YU_ASAHINA × ORANGENTLE　 /　178 BPM　 /　138 小节　 /　原曲采样版</small>
 <h1>sense of wonder</h1>
 <div id="modes"></div>
 <div id="mix"></div>
@@ -16,11 +16,11 @@ button,select{font:inherit;color:inherit;background:#202d39;border:1px solid #3e
 <div id="fast">快速段　</div>
 <select id="audit" aria-label="三版疑点"></select><button id="prev">上一处</button><button id="next">下一处</button><button id="unclear">声部待辨</button>
 <div id="info"></div><div id="status"></div>
-<small>点击谱面定位。空格播放或暂停，按 A 在原曲和当前混音间切换。六声部模式可同时独听多轨。曲末包含余响。参考录音和 MP3 仅随本地版本提供。</small>
+<small>点击谱面定位。空格播放或暂停，按 A 切换原曲与混音，按 B 对比采样合奏和合成合奏。六声部模式可同时独听多轨。曲末包含余响。参考录音和 MP3 仅随本地版本提供。</small>
 <script src="同步音轨.js"></script>
 <script>
 const [tracks,log]=__MUSIC__, $=x=>document.getElementById(x),L=240/178,N=['主旋律','副旋律','钢琴和弦','弦乐','贝斯','鼓组'],C=['#89edd1','#f9bd83','#a4bdff','#ec9db9','#c3a5eb','#d7da85']
-const urls=N.map(n=>n+'分轨.mp3').concat(['原曲参考.mp3','../三版/主旋律独奏.mp3','主旋律独奏.mp3','六声部合奏.mp3'])
+const urls=N.map(n=>n+'分轨.mp3').concat(['原曲参考.mp3','../三版/主旋律独奏.mp3','主旋律独奏.mp3','六声部合奏.mp3','合成音色合奏.mp3','合成音色独奏.mp3'])
 const audio=urls.map(x=>{let a=new Audio(x);a.preload='auto';return a})
 let start=0,time=0,rate=1,mode=0,playing=false,loop=-1,left=0,span=0,version=0
 const vol=N.map(()=>1),solo=new Set(),muted=new Set()
@@ -91,7 +91,7 @@ let group=current();for(let a of group){a.currentTime=time;a.playbackRate=rate}
 Promise.all(group.map(a=>a.play())).catch(()=>{if(token===version){stop();$('status').textContent='音轨未能加载，请使用含本地 MP3 的交付目录。'}})}
 function jump(t){time=Math.min(186.06,Math.max(0,t));if(loop>=0)loop=Math.floor(time/L+.00001);if(playing)run()}
 function choose(n){mode=n;[...$('modes').children].forEach((b,i)=>b.classList.toggle('on',i===n));if(playing)run()}
-;['六声部混音','原曲','三版独奏','四版独奏','合奏成品'].forEach((n,i)=>button($('modes'),n,()=>choose(i)))
+;['六声部混音','原曲','三版独奏','采样独奏','采样合奏','合成合奏','合成独奏'].forEach((n,i)=>button($('modes'),n,()=>choose(i)))
 $('play').onclick=()=>playing?stop():run()
 $('slow').onclick=()=>{rate=rate===1?.5:1;$('slow').classList.toggle('on',rate<1);if(playing)run()}
 $('loop').onclick=()=>{loop=loop<0?Math.floor(time/L+.00001):-1;$('loop').classList.toggle('on',loop>=0)}
@@ -102,7 +102,7 @@ let picker=$('audit');picker.add(new Option('三版 71 处复核',''));log.forEa
 function locate(n){if(!n)return;picker.selectedIndex=n;let r=log[n-1];$('info').textContent=r[7]+' · '+r[8]+'。备选音 '+r[5]+' 在伴奏中的位置　'+r[10]+'。'+r.at(-1);jump(Math.max((r[1]-1)*L,r[3]-.28))}
 picker.onchange=()=>locate(picker.selectedIndex);$('prev').onclick=()=>locate(picker.selectedIndex>1?picker.selectedIndex-1:71);$('next').onclick=()=>locate(picker.selectedIndex%71+1)
 $('unclear').onclick=()=>locate((log.find(r=>r[0]>picker.selectedIndex&&r.at(-1)==='声部待辨')||log.find(r=>r.at(-1)==='声部待辨'))[0])
-onkeydown=e=>{if(e.target===picker)return;if(e.code==='Space'){e.preventDefault();$('play').click()}if(e.key.toLowerCase()==='a')choose(mode===1?0:1)}
+onkeydown=e=>{if(e.target===picker)return;if(e.code==='Space'){e.preventDefault();$('play').click()}if(e.key.toLowerCase()==='a')choose(mode===1?0:1);if(e.key.toLowerCase()==='b')choose(mode===5?4:5)}
 let c=$('roll'),g=c.getContext('2d'),last='',sync=0
 c.onclick=e=>jump(left+span*(e.offsetX-32)/(c.clientWidth-32))
 function draw(now){
@@ -121,7 +121,7 @@ function draw(now){
  const x=t=>32+(w-32)*(t-left)/span,y=p=>22+(100-p)*(h-66)/78
  for(let i=0;i<span/L*4;i++){let u=x(left+i*L/4);g.fillStyle=i%4?'#243441':'#465c6c';g.fillRect(u,18,1,h);if(!(i%4)){g.fillStyle='#b7c7db';g.fillText(Math.round(left/L+i/4)+1,u+4,13)}}
  for(let p=24;p<100;p+=12){g.fillStyle='#829aaf';g.fillText('C'+(p/12-1),5,y(p)+3)}
- for(let k of [5,4,3,2,1,0]){g.globalAlpha=(mode===2||mode===3?k===0:mode||active(k))?1:.08
+ for(let k of [5,4,3,2,1,0]){g.globalAlpha=([2,3,6].includes(mode)?k===0:mode||active(k))?1:.08
  for(let [a,b,p] of tracks[k]){let t=a/2848,end=b/2848;if(end<left||t>=left+span)continue
  let u=Math.max(x(t),32);g.fillStyle=time>=t&&time<end?'white':C[k];g.fillRect(u,k===5?h-32+(p-36)*1.65:y(p),Math.max(1.5,x(end)-u-1),k===0?4:2.5)}}
  g.globalAlpha=1;g.fillStyle='white';g.fillRect(x(time),17,1.5,h)}
