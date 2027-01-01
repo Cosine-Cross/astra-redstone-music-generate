@@ -6,6 +6,8 @@
 .env
 .env.*
 *.mp3
+*.mp4
+*.mkv
 *.wav
 *.flac
 *.ogg

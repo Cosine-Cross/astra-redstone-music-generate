@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; media-src 'self' file: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: file: 'self'; media-src 'self' file: blob:">
 <title>Kaguya · 同步试听与逐音对照</title>
 <style>
 :root{--bg:#0a1220;--panel:#121e30;--light:#192841;--edge:#2b3b52;--muted:#a4b3c7;--fg:#eef2f8;--gold:#f0ce86;--mint:#7eddd0;--pink:#ffbdd2;--mono:Consolas,"SFMono-Regular",monospace;color-scheme:dark}
@@ -18,6 +18,16 @@ main{max-width:1420px;margin:auto;padding:0 clamp(16px,4.65vw,74px) 42px}.num{fo
 .left{grid-template-columns:minmax(0,1fr)}.left>*{min-width:0}.tools{flex-wrap:wrap}.sheetbody{min-width:0}.paper{overflow:hidden}.nav a{white-space:nowrap}.left{align-content:start}.sec{position:relative}.side{min-height:0}.side .sec{height:0;max-height:none;min-height:124px}.side .row{flex-shrink:0}
 @media(max-width:910px){.side .sec{height:auto;max-height:260px;flex:auto}}@media(max-width:410px){.tools button,.tools select{padding:6px 7px}.tools{gap:5px}.controls button{padding:4px}.tools{justify-content:start}.tools button{flex-grow:1}}
 @media(min-width:911px){.side{contain:size;align-self:stretch}.side .sec{min-height:0}.left{grid-auto-rows:max-content}}.sec{scrollbar-gutter:stable}
+@media(min-width:1171px){.switch button{padding:8px 10px}.switch{gap:4px}}
+@media(min-width:911px) and (max-width:1270px){.switch button{padding:7px 8px}.switch button i{display:none}.switch{gap:4px}}
+#track10:not([aria-pressed=true]){border-color:#467479;color:var(--mint)}
+#cinema{position:relative;aspect-ratio:16/9;background:#030911;display:grid;align-items:center;max-height:66vh;width:100%;margin:auto;cursor:pointer}
+#cinema video{display:block;width:100%;height:100%;position:absolute;inset:0;object-fit:contain}#cinema:fullscreen{max-height:100vh}
+#cinema:fullscreen::backdrop{background:#000}
+#movieTools{display:flex;gap:8px;align-items:center}#movieTools button{font-size:12px;padding:5px 9px}
+#cinema input{position:absolute;inset:auto auto 5% 5%;max-width:88%}
+#moviehead{display:flex;gap:12px;align-items:center}#moviehead small{color:var(--mint);font:11px var(--mono)}
+@media(max-width:640px){#moviehead small{display:none}#moviehead h2{font-size:13px}#movieTools{gap:4px}#movieTools button{padding:6px;font-size:11px}#cinema{max-height:none}}
 </style>
 </head>
 <body>
@@ -25,7 +35,7 @@ main{max-width:1420px;margin:auto;padding:0 clamp(16px,4.65vw,74px) 42px}.num{fo
 <header><div class="intro">
 <svg class="mark" width="61" height="66" viewBox="0 0 72 74" aria-hidden="true"><defs><linearGradient id="gold" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#fff1bd"/><stop offset="1" stop-color="#e8ad5c"/></linearGradient></defs><circle cx="34" cy="37" r="29" fill="none" stroke="#647c95" stroke-width=".65" stroke-dasharray="1 5"/><path fill="url(#gold)" d="M46 10A27 27 0 1 0 61 49A25 25 0 0 1 46 10"/><path d="M49 20l1.5 6 5.5 1.5-5.5 1.5-1.5 6-1.5-6-5.5-1.5 5.5-1.5Z" fill="#96ece2"/><circle cx="37" cy="38" r="1.6" fill="#ffdf94"/><circle cx="64" cy="13" r="1.1" fill="#ffdf94"/></svg>
 <div><div class="eyebrow">辉夜月台 &nbsp; / &nbsp; 168 BPM &nbsp; · &nbsp; 4/4</div><h1>Kaguya<span>BlackY</span></h1></div></div>
-<nav class="nav"><a href="02 扒谱/Kaguya · 主旋律校对谱.pdf" target="_blank">主旋律谱 ↗</a><a href="02 扒谱/Kaguya · 原曲同步分轨.mid" download>分轨 MIDI</a><a href="02 扒谱/Kaguya · 主旋律.musicxml" download>MusicXML</a><a href="03 Minecraft/Kaguya_Moonstage_168.zip" download>世界存档 ↓</a></nav></header>
+<nav class="nav"><a href="02 扒谱/Kaguya · 主旋律校对谱.pdf" target="_blank">主旋律谱 ↗</a><a href="02 扒谱/Kaguya · 原曲同步分轨.mid" download>分轨 MIDI</a><a href="02 扒谱/Kaguya · 主旋律.musicxml" download>MusicXML</a><a href="03 Minecraft/Kaguya_Live_168.zip" download>演奏会存档 ↓</a></nav></header>
 <div id="msg" role="status" hidden></div>
 <section class="surface player" aria-label="同步试听">
 <div class="switch" id="srcs"></div><p class="info" id="info"></p>
@@ -48,6 +58,10 @@ main{max-width:1420px;margin:auto;padding:0 clamp(16px,4.65vw,74px) 42px}.num{fo
 <div class="padded row">
 <div class="rollhead"><h2 class="name">钢琴卷帘</h2><div class="legend"><span>旋律</span><span>和声</span><span>贝斯</span></div></div>
 <div class="rollhead"><select id="window" aria-label="可见小节数"><option value="1">1 小节</option><option value="2" selected>2 小节</option><option value="4">4 小节</option></select><button id="all" aria-pressed="false">展开低音</button></div></div>
+<div class="row padded" id="moviebar" hidden>
+<div id="moviehead"><h2 class="name">月下演奏会</h2><small>JAVA 26.4  /  29 SHOTS</small></div>
+<div id="movieTools"><button id="highlight">一分钟精华</button><button id="enlarge">全屏</button></div></div>
+<div id="cinema" hidden><input type="file" id="movieLocal" accept="video/*" aria-label="选择本地全曲视频" hidden></div>
 <canvas id="roll" aria-label="同步卷帘，点击音符可定位。"></canvas>
 <dl class="pitch padded">
 <div><strong id="pitch">—</strong></div>
@@ -62,11 +76,11 @@ main{max-width:1420px;margin:auto;padding:0 clamp(16px,4.65vw,74px) 42px}.num{fo
 </section></div>
 <aside class="surface side"><div class="row"><h2 class="name">段落</h2><span class="tag">18 CUES</span></div><div class="sec" id="sec"></div><div class="ear"><div class="eyebrow">听辨提示</div><p id="tip"></p></div></aside>
 </section>
-<div class="help"><span><kbd>空格</kbd> 播放或暂停　<kbd>←</kbd> <kbd>→</kbd> 换小节　<kbd>1</kbd> 至 <kbd>8</kbd> 切换音源</span><span>点波形定位全曲 · 点五线谱逐音定位 · A 和 B 设置循环范围</span></div>
+<div class="help"><span><kbd>空格</kbd> 播放或暂停　<kbd>←</kbd> <kbd>→</kbd> 换小节　数字键切换音源　<kbd>V</kbd> 看实机</span><span>点波形定位全曲 · 点五线谱逐音定位 · A 和 B 设置循环范围</span></div>
 <details class="foot"><summary>如何核对录音与红石演奏</summary>
-<p>先选一个段落，点击“循环本节”反复听当前小节。按数字键 <b>1</b> 听原录音，<b>2</b> 听重奏，<b>3</b> 听主旋律，<b>4</b> 和 <b>5</b> 听红石全曲与独奏，<b>6</b> 听通用音色，<b>7</b> 听原录音分离的钢琴，<b>8</b> 听原伴奏配重奏钢琴。</p>
+<p>先选一个段落，点击“循环本节”反复听当前小节。按数字键 <b>1</b> 听原录音，<b>2</b> 听重奏，<b>3</b> 听主旋律，<b>4</b> 和 <b>5</b> 听红石全曲与独奏，<b>6</b> 听通用音色，<b>7</b> 听原录音分离的钢琴，<b>8</b> 听原伴奏配重奏钢琴，<b>9</b> 听红石长卷，<b>0</b> 听游戏外按原谱时序渲染的音符盒。按 <b>V</b> 看演奏会全曲录像。</p>
 <p>红石版每秒 20 个游戏刻，卷帘切换成实际的游戏起音时刻。快速滑奏有些相邻音会在同一刻发声。波形显示原录音的相对强度，钢琴卷帘显示转写音符，打击乐不占用钢琴键位。五线谱中自由滑奏的时值经过归整。</p>
-<p>如果移动了文件夹，可点“选择原曲”载入自己的录音。音频只在本机播放。<a href="02 扒谱/主旋律逐音校对.csv" download>导出逐音表</a>　<a href="03 Minecraft/全曲触发时间表.csv" download>查看红石时间表</a></p></details>
+<p>如果移动了文件夹，可点“选择原曲”载入自己的录音。音频只在本机播放。<a href="02 扒谱/主旋律逐音校对.csv" download>导出逐音表</a>　<a href="03 Minecraft/全曲触发时间表.csv" download>查看红石时间表</a>　<a href="03 Minecraft/Kaguya_Redstone_Scroll.zip" download>红石长卷</a>　<a href="03 Minecraft/Kaguya_Moonstage_168.zip" download>辉夜月台</a></p></details>
 <input type="file" id="local" accept="audio/*" hidden>
 </main>
 <script>
@@ -81,7 +95,9 @@ const choose=(arr,t,entry=0)=>{let i=0,j=arr.length;while(i<j){let k=(i+j)>>1;if
 function time(t,f=true){let u=Math.max(0,Math.floor(t*100+0.00001));return String(Math.floor(u/6000)).padStart(2,'0')+':'+String(Math.floor(u/100)%60).padStart(2,'0')+(f?'.'+String(u%100).padStart(2,'0'):'')}
 function bar(t){return limit(1+Math.floor((t-T)/bl+1e-5),0,170)}
 function bt(n){return n<=0?0:T+bl*(n-1)}
-function mc(){return index===3||index===4}
+function mc(){return index===3||index===4||index===8||index===10}
+let movieURL=null
+function large(){if(document.fullscreenElement)document.exitFullscreen();else $('cinema').requestFullscreen?.().catch(()=>warn('请使用浏览器的全屏功能。'))}
 function cursorTime(){return audio&&!loadError&&audio.readyState>0&&!audio.seeking&&pending===0?audio.currentTime:at}
 function labelPlay(){ $('playIcon').setAttribute('d',playing?iconPause:iconPlay);$('play').setAttribute('aria-label',playing?'暂停':'播放') }
 function warn(str){$('msg').textContent=str;$('msg').hidden=!str}
@@ -108,7 +124,19 @@ function pick(i,init=false){
   index=i;warn('');at=t
   document.querySelectorAll('.switch button').forEach((b,j)=>b.setAttribute('aria-pressed',i===j))
   $('info').textContent=D.src[i][2]
-  const el=new Audio;audio=el;el.preload='auto';el.preservesPitch=true;el.playbackRate=+$('speed').value;vol()
+  const film=i===10
+  $('roll').hidden=film;$('roll').closest('section').querySelector('.padded').hidden=film
+  $('moviebar').hidden=!film;$('cinema').hidden=!film;$('movieLocal').hidden=true
+  $('cinema').querySelector('video')?.remove()
+  if(!film&&document.fullscreenElement)document.exitFullscreen()
+  const el=film?document.createElement('video'):new Audio
+  if(film){
+    el.playsInline=true;el.poster='03 Minecraft/演奏会全景.jpg';$('cinema').prepend(el)
+    let timer
+    el.onclick=()=>{clearTimeout(timer);timer=setTimeout(()=>{if(el===audio)playing?pause():start()},215)}
+    el.ondblclick=()=>{clearTimeout(timer);large()}
+  }
+  audio=el;el.preload='auto';el.preservesPitch=true;el.playbackRate=+$('speed').value;vol()
   el.addEventListener('loadedmetadata',()=>{
     if(audio!==el)return
     pending=0;el.currentTime=limit(at,0,el.duration||END);el.playbackRate=+$('speed').value
@@ -119,17 +147,18 @@ function pick(i,init=false){
   el.addEventListener('error',()=>{
     if(audio!==el)return
     pending=0;playing=false;loadError=true;labelPlay()
+    if(film){$('movieLocal').hidden=false;warn('本地未找到实机录像。可载入全曲 MP4，或下载演奏会存档在游戏内播放。');return}
     warn(i===0?'原录音不在预期位置。请点“选择原曲”，选取 BlackY - Kaguya.mp3。':'找不到对应的试听文件。请检查“01 试听”文件夹是否完整。')
   })
   el.addEventListener('ended',()=>{if(audio!==el)return;if(B!==null){jump(A,true);start();return}playing=false;at=END;labelPlay();draw()})
-  el.src=(i===0&&fileURL)?fileURL:D.src[i][1]
+  el.src=(i===0&&fileURL)?fileURL:(film&&movieURL)?movieURL:D.src[i][1]
   current=-2;draw()
   if(go)start()
 }
 function segSelect(i){clearLoop();jump(D.sec[i][2]);if(!playing)start()}
 function init(){
   D.src.forEach((s,i)=>{
-    const b=document.createElement('button');b.innerHTML='<i>'+(i+1)+'</i>'+s[0];b.title=s[2];b.onclick=()=>pick(i);b.id='track'+i;$('srcs').append(b)
+    const b=document.createElement('button');b.innerHTML='<i>'+(i===10?'V':(i+1)%10)+'</i>'+s[0];b.title=s[2];b.onclick=()=>pick(i);b.id='track'+i;$('srcs').append(b)
   })
   const more=document.createElement('div');more.className='more'
   more.innerHTML='<label tabindex="0" role="button" for="local" id="localLabel">选择原曲</label>';$('srcs').append(more)
@@ -143,6 +172,9 @@ function init(){
     b.title=s[3];b.onclick=()=>segSelect(i);$('sec').append(b)
   })
   $('play').onclick=()=>playing?pause():start()
+  $('highlight').onclick=()=>{clearLoop();jump(bt(136));if(!playing)start()}
+  $('enlarge').onclick=large
+  $('movieLocal').onchange=e=>{if(!e.target.files[0])return;if(movieURL)URL.revokeObjectURL(movieURL);movieURL=URL.createObjectURL(e.target.files[0]);pick(10,true)}
   $('before').onclick=()=>shift(-1);$('after').onclick=()=>shift(1)
   $('volume').oninput=vol
   $('window').onchange=e=>{zoom=+e.target.value;draw()}
@@ -163,7 +195,8 @@ function init(){
     if(e.ctrlKey||e.altKey||e.metaKey||['SELECT','INPUT'].includes(e.target.tagName)||e.defaultPrevented)return
     if(e.code==='Space'){e.preventDefault();playing?pause():start()}
     if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();shift(e.key==='ArrowLeft'?-1:1)}
-    if(/^[1-8]$/.test(e.key)){e.preventDefault();pick(+e.key-1)}
+    if(/^[0-9]$/.test(e.key)){e.preventDefault();pick((+e.key+9)%10)}
+    if(e.key.toLowerCase()==='v'){e.preventDefault();pick(10)}
   })
   $('wave').onpointerdown=e=>{moving=true;$('wave').setPointerCapture(e.pointerId);scrub(e)}
   $('wave').onpointermove=e=>{if(moving)scrub(e)}
@@ -172,6 +205,7 @@ function init(){
   $('roll').onclick=rollSeek
   $('sheet').onclick=sheetSeek
   window.addEventListener('resize',()=>{prevSheet=-1;draw()})
+  if(['#live','#short'].includes(location.hash)){index=10;if(location.hash==='#short')at=bt(136)}
   pick(index,true);requestAnimationFrame(tick)
 }
 function clearLoop(){A=null;B=null;syncLoop()}
@@ -237,7 +271,7 @@ function roll(){
     }
   }
   function note(n,main){
-    const t=mc()?(main?n[5]:n[4])/20:n[0],p=n[1]
+    const t=mc()?(main?n[5]:n[4])/20:n[0],p=n[1]+((mc()||index===9)&&n[1]<30?12:0)
     if(p<low||p>high||t>origin+duration||t+n[2]<origin)return
     let x=X(t),y=Y(p),wd=Math.max(2,n[2]*scale-.75),hh=Math.max(1.7,dh-.56)
     if(mc())wd=Math.max(2,Math.min(.16,n[2])*scale-.75)
@@ -311,10 +345,10 @@ function draw(){
    $('idx').textContent=v?'主旋律  '+(k+1)+' / '+score.length:(n?'第 '+n+' 小节':'引子')
    $('detail').textContent=v?'M '+v[3]+'   '+time(v[0]):(at<T?'00:02.59 起拍':'休止或延音')
    $('where').textContent=v?instruments[v[6]]+'  ·  调音 '+v[7]+' 次'+(v[1]>=79?'  ·  同度叠奏':''):'音符盒'
-   $('location').textContent=v?'('+v.slice(8,11).join(', ')+')  /  '+v[5]+' gt':'—'
+   $('location').textContent=v?'('+(index===8?v.slice(12,15):v.slice(8,11)).join(', ')+')  /  '+v[5]+' gt':'—'
    $('hint').textContent=v?(v[11]?v[11]+'　':'')+'MIDI '+v[1]+'　·　原谱 '+v[0].toFixed(3)+' s　·　游戏 '+(v[5]/20).toFixed(3)+' s　·　点谱面可逐音定位。':'点任意音符可跳转到相应的原曲时间。'
  }
- wave();roll();staff(n,id)
+ wave();if(index!==10)roll();staff(n,id)
 }
 let last=0
 function tick(t){

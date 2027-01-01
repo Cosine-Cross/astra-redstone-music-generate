@@ -70,8 +70,15 @@ def webpage():
         a=np.sqrt(np.mean(z**2,axis=1))
         return np.clip(np.rint(a*255/np.percentile(a,99.8)),1,255).astype(int).tolist()
     refs=[['原录音','../../BlackY - Kaguya.mp3','使用当前目录上两级的用户录音。切换时保留原曲时间。',.56]]
-    titles=['全曲重奏','主旋律','红石全曲','红石独奏','通用音色','原钢琴','重奏＋原伴奏']
-    for k,(_,title,desc) in enumerate(tracks):refs.append([titles[k],'01 试听/'+title+'.mp3',desc,[.98,1,1,1,1,1,1][k]])
+    titles=['全曲重奏','主旋律','红石全曲','红石独奏','通用音色','原钢琴','重奏＋原伴奏','红石长卷','精细时序']
+    for k,((_,title,desc),txt) in enumerate(zip(tracks,titles,strict=True)):
+        refs.append([txt,'01 试听/'+title+'.mp3',desc,.98 if not k else 1])
+    refs.append(['实机演出','04 实机演示/Kaguya · 月下演奏会.mp4','Minecraft 26.4 实机录制，音符盒现场发声。单击画面暂停，双击全屏。',1])
+    from rail import assigned
+    rail=[(tick,tile,pos) for tick,tile,pos in assigned(a) if tile.part=='lead' and tile.alt==0]
+    for hit,(tick,tile,pos) in zip(hits,rail,strict=True):
+        assert hit[5]==tick and hit[1]==tile.pitch
+        hit.extend(pos)
     obj=dict(mel=hits,other=accompaniment,systems=syss,sec=sec,src=refs,wave=waveform(au),dur=duration,spb=spb,first=t0)
     html=(root/'src/listening.html').read_text(encoding='utf8')
     WEB.write_text(html.replace('/*KG_SCORE*/',json.dumps(obj,ensure_ascii=False,separators=(',',':'))),encoding='utf8')

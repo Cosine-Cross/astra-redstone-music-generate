@@ -12,7 +12,7 @@ async function run(){
  page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
  await page.route(/^https?:/,r=>r.abort())
  await page.goto(pathToFileURL(path.resolve('交付/Kaguya · 同步试听.html')).toString())
- await page.waitForFunction(()=>document.getElementById('srcs').children.length===9)
+ await page.waitForFunction(()=>document.getElementById('srcs').children.length===12)
  await page.waitForFunction(()=>audio.readyState>=2&&pending===0)
  console.log('data',await page.evaluate(()=>[D.mel.length,D.systems.length,D.sec.length,D.src.length,audio.duration]))
  await page.locator('#sec button').nth(4).click()
@@ -22,7 +22,7 @@ async function run(){
  console.log('Cue at',pos)
  assert(pos>=28.30&&pos<30.4)
  await page.screenshot({path:'_work/desk.png',fullPage:true})
- for(const j of [0,2,3,4,5,6,7,1]){
+ for(const j of [0,2,3,4,5,6,7,8,9,10,1]){
    await page.locator('#track'+j).click()
    await page.waitForFunction(()=>audio.readyState>=2 && pending===0 && !audio.seeking)
    const a=await page.evaluate(()=>[index,at,audio.duration,audio.currentTime,audio.error&&audio.error.message])
@@ -71,6 +71,11 @@ async function run(){
    return result
  })
  assert.deepEqual(check,[])
+ await page.keyboard.press('v')
+ await page.waitForFunction(()=>index===10 && audio.readyState>=2 && pending===0)
+ await page.locator('#highlight').click()
+ await page.waitForFunction(()=>audio.videoWidth===1920 && !audio.paused && audio.currentTime>195.55 && audio.currentTime<198)
+ await page.locator('#play').click()
  for (const [w,h] of [[1280,760],[936,920],[390,844]]){
    await page.setViewportSize({width:w,height:h})
    await page.waitForTimeout(160)

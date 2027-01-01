@@ -127,7 +127,8 @@ public final class Studio extends MinecraftServer{
     }
     static void process(String[] args) throws Exception{
         String name=args[0];
-if(name.startsWith("kg_rail"))TITLE="KAGUYA  ·  红石长卷  /  BlackY";
+        if(name.startsWith("kg_rail"))TITLE="KAGUYA  ·  红石长卷  /  BlackY";
+        if(name.startsWith("kg_live"))TITLE="KAGUYA  ·  月下演奏会  /  BlackY";
         if(!name.matches("kg_[0-9a-z_]+"))throw new IOException("Use a project-local name");
         Path root=Path.of("saves").toAbsolutePath();
         var disk=LevelStorageSource.createDefault(root).validateAndCreateAccess(name);
@@ -183,7 +184,7 @@ if(name.startsWith("kg_rail"))TITLE="KAGUYA  ·  红石长卷  /  BlackY";
         if(!ok)throw new AssertionError(msg+" frame="+frame);
     }
     void press(int x){
-        var at=new BlockPos(x,68,-3);
+        var at=TITLE.contains("月下演奏会")?new BlockPos(x,75,7):new BlockPos(x,68,-3);
         var b=overworld().getBlockState(at);
         var btn=(ButtonBlock)b.getBlock();
         verify(!b.getValue(ButtonBlock.POWERED),"Button not ready");
@@ -196,7 +197,8 @@ if(name.startsWith("kg_rail"))TITLE="KAGUYA  ·  红石长卷  /  BlackY";
         var level=overworld();
         Map<String,BlockState> states=new HashMap<>();
         var lookup=level.registryAccess().lookupOrThrow(Registries.BLOCK);
-        var lines=Files.readAllLines(Path.of("stage.tsv"));
+        boolean live=TITLE.contains("月下演奏会");
+        var lines=Files.readAllLines(Path.of(live?"live.tsv":"stage.tsv"));
         for(String line:lines){
             var v=line.split(" ");
             if(!states.containsKey(v[3])){
@@ -211,8 +213,8 @@ if(name.startsWith("kg_rail"))TITLE="KAGUYA  ·  红石长卷  /  BlackY";
             level.setBlock(pos,b,Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS);
         }
         System.out.println("Built "+lines.size()+" blocks ("+states.size()+" states)");
-        for(String command:Files.readAllLines(Path.of("setup.txt")))if(!command.isBlank())cmd(command);
-        setRespawnData(LevelData.RespawnData.of(Level.OVERWORLD,new BlockPos(0,67,0),180f,1f));
+        for(String command:Files.readAllLines(Path.of(live?"live_setup.txt":"setup.txt")))if(!command.isBlank())cmd(command);
+        setRespawnData(LevelData.RespawnData.of(Level.OVERWORLD,live?new BlockPos(0,74,10):new BlockPos(0,67,0),180f,live?9.35f:1f));
         advance(38);
     }
     void runTests(String scenario,int count) throws Exception{
@@ -267,11 +269,98 @@ if(name.startsWith("kg_rail"))TITLE="KAGUYA  ·  红石长卷  /  BlackY";
         System.out.println("PASS chapter selection.");
     }
     ServerPlayer listener;
+void verifyHome(){
+        verify(score("run")==0 && score("pos")==0,"Not reset");
+        verify(!listener.isSpectator()&&listener.getCamera()==listener,"Camera still attached");
+        verify(listener.position().distanceToSqr(.5,74,10.5)<.001,"Return position "+listener.position());
+        for(var e:overworld().getAllEntities())if(!e.isRemoved())
+            verify(!e.entityTags().contains("kg.beam")&&!e.entityTags().contains("kg.rig")&&!e.entityTags().contains("kg.key"),"Leftover "+e);
+    }
+    void performance(String name,int button,int start,int count) throws Exception{
+        if(button>=-2)press(button);
+        advance(60);
+        verify(score("run")==1 && score("pos")==start && score("wait")==0,"Pre-roll error "+score("pos")+"/"+score("wait"));
+        int keys=0;
+        for(var e:overworld().getAllEntities())if(!e.isRemoved()&&e.entityTags().contains("kg.key"))keys++;
+        verify(keys==47,"Piano setup "+keys);
+        frame=start;events=0;
+        trace=new PrintWriter(Files.newBufferedWriter(Path.of(name+".csv")));
+        int switches=0, prev=-1, peak=0;
+        try(var cameras=new PrintWriter(Files.newBufferedWriter(Path.of(name+"_lens.csv")))){
+            for(int t=start;t<start+count;t++){
+                var eye=listener.getCamera();
+                verify(listener.isSpectator()&&eye.entityTags().contains("kg.rig"),"Missing camera "+eye);
+                step();
+                if(score("run")==1&&t<5109){
+                    eye=listener.getCamera();
+                    if(eye.getId()!=prev){switches++;prev=eye.getId();}
+                    cameras.println(t+","+eye.getX()+","+eye.getY()+","+eye.getZ()+","+eye.getYRot()+","+eye.getXRot());
+                    int n=0;
+                    for(var e:overworld().getAllEntities())if(!e.isRemoved()&&e.entityTags().contains("kg.beam"))n++;
+                    peak=Math.max(peak,n);
+                    verify(n<32,"Leaking beams "+n);
+                }
+            }
+        }
+        trace.close();trace=null;
+        System.out.println("CONCERT "+name+" notes="+events+" shots="+switches+" max_beams="+peak);
+        if(start+count==5110){
+            verifyHome();
+            verify(switches==(button==1?1:start==0?29:8),"Shot count "+switches);
+        }else{
+            cmd("function kaguya:stop");advance(4);verifyHome();
+        }
+        advance(23);
+    }
+    void concertTests(String name,int total) throws Exception {
+        verifyHome();
+        press(-2);
+        advance(26);
+        verifyHome();
+        press(0);advance(110);
+        verify(listener.isSpectator()&&score("pos")==50,"Test start");
+        listener.setLastClientInput(new net.minecraft.world.entity.player.Input(false,false,false,false,false,true,false));
+        step();
+        listener.setLastClientInput(net.minecraft.world.entity.player.Input.EMPTY);
+        advance(26);
+        verifyHome();
+        System.out.println("PASS Shift exit, camera clean-up and button release");
+        performance(name+"_short",-1,3909,1201);
+        performance(name+"_full",0,0,total);
+        performance(name+"_solo",2,0,total);
+        performance(name+"_fixed",1,0,total);
+        try(var f=new PrintWriter(Files.newBufferedWriter(Path.of(name+"_jumps.csv")))){
+            for(String line:Files.readAllLines(Path.of("parts.txt"))){
+                var p=line.split(" ");
+                cmd("function kaguya:part/"+p[0]);
+                int t=Integer.parseInt(p[1]);
+                advance(60);
+                verify(score("pos")==t&&listener.getCamera()!=listener,"Seek "+t);
+                events=0;
+                advance(29);
+                f.println(p[0]+","+t+","+events);
+                cmd("function kaguya:stop");advance(4);
+                verifyHome();
+            }
+        }
+        cmd("function kaguya:repeat");
+        advance(61);
+        verify(score("loop")==1&&score("pos")==1,"loop armed");
+        cmd("scoreboard players set #pos kg 5108");
+        advance(64);
+        verify(score("loop")==1&&score("pos")==2&&listener.getCamera()!=listener,"loop restart "+score("pos"));
+        cmd("function kaguya:stop");advance(5);verifyHome();
+        System.out.println("PASS all buttons, 18 chapter jumps, repeat restart and clean-up");
+    }
     ServerPlayer addTestPlayer(){
-        var mock=new net.minecraft.gametest.framework.GameTestHelper(null){
-            @Override public ServerLevel getLevel(){return Studio.this.overworld();}
-        };
-        listener=mock.makeMockServerPlayerInLevel();
+        // GameTestHelper's mock hardcodes creative mode, which prevents spectating.
+        // Keep GameTest's embedded (in-memory) transport with a regular ServerPlayer.
+        var cookie=net.minecraft.server.network.CommonListenerCookie.createInitial(
+            new GameProfile(UUID.randomUUID(),"concert-test"),false);
+        listener=new ServerPlayer(this,overworld(),cookie.gameProfile(),cookie.clientInformation());
+        var connection=new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
+        new io.netty.channel.embedded.EmbeddedChannel(connection);
+        getPlayerList().placeNewPlayer(connection,listener,cookie);
         advance(24);
         System.out.println("GAMETEST player "+listener.position()+" yaw "+listener.getYRot()+" pitch "+listener.getXRot());
         verify(listener.entityTags().contains("kg.welcome")||listener.entityTags().contains("scroll.ready"),"No welcome for player");
@@ -414,8 +503,8 @@ if(name.startsWith("kg_rail"))TITLE="KAGUYA  ·  红石长卷  /  BlackY";
         }
         if(fresh)build();
         verify(score("pos")==0&&score("run")==0,"Unexpected initial state");
-        verify(getRespawnData().pos().equals(new BlockPos(0,67,0)),"Spawn");
-        cmd("data get block 0 67 -2 front_text");
+        verify(getRespawnData().pos().equals(name.startsWith("kg_live")?new BlockPos(0,74,10):new BlockPos(0,67,0)),"Spawn");
+        cmd(name.startsWith("kg_live")?"data get block 0 74 8 front_text":"data get block 0 67 -2 front_text");
         cmd("time query gametime");
         if(!fresh){
             if(args.length>3){
@@ -425,9 +514,12 @@ if(name.startsWith("kg_rail"))TITLE="KAGUYA  ·  红石长卷  /  BlackY";
                     advance(45);
                 }
             }
-            runTests(name+"_full",total);
-            runTests(name+"_solo",total);
-            checks(name);
+            if(name.startsWith("kg_live"))concertTests(name,total);
+            else{
+                runTests(name+"_full",total);
+                runTests(name+"_solo",total);
+                checks(name);
+            }
         }
         for(int x=-1;x<=0;x++)for(int z=-2;z<=0;z++)level.setChunkForced(x,z,false);
         advance(8);
