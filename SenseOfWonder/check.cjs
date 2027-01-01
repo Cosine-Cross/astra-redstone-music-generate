@@ -6,11 +6,16 @@ const {chromium}=require('playwright'),assert=require('assert/strict'),{pathToFi
  p.setDefaultTimeout(5000)
  p.on('pageerror',e=>errors.push(e.message))
  await p.goto(pathToFileURL(path.join(__dirname,'交付','同步校对.html')).href)
- for(let j of [1,2,3,4]){
+ for(let j of [1,2,3,4,5]){
   await p.keyboard.press(String(j))
   await p.waitForFunction(()=>ready&&player.readyState>=2)
   assert(Math.abs(await p.evaluate(()=>player.duration)-186.067)<.1)
  }
+ await p.click('#back')
+ assert(await p.evaluate(()=>pos>177&&audit.length===68))
+ await p.click('#forward')
+ await p.keyboard.press('a')
+ await p.waitForFunction(()=>ready&&idx===0&&pos>15&&pos<18)
  await p.click('#check');await p.click('#slow');await p.click('#loop');await p.click('#go')
  await p.waitForFunction(()=>live&&pos>15&&player.playbackRate===.5&&repeat>=0)
  await p.keyboard.press('1')
@@ -20,6 +25,6 @@ const {chromium}=require('playwright'),assert=require('assert/strict'),{pathToFi
   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
  }
  assert.deepEqual(errors,[])
- console.log('PASS 4 tracks, seek, playback, loop mode, speed, layout')
+ console.log('PASS 5 tracks, 68 point navigation, seek, playback, loop mode, speed, layout')
  }finally{await b.close()}
 })()

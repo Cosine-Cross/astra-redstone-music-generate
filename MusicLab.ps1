@@ -40,7 +40,8 @@ switch($Stage){
         Invoke-AnalysisStep "$PSScriptRoot\src\listen.py" piano original original:3 clean piano
     }
     score {
-        foreach($step in 'evidence','partials','score','export'){
+        $steps=if(Test-Path "$env:SONG\revision.py"){'detail','revision','verify'}else{'evidence','partials','score','export'}
+        foreach($step in $steps){
             Invoke-AnalysisStep "$env:SONG\$step.py"
         }
     }
